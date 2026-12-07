@@ -4,11 +4,29 @@
 bin/
 obj/
 TrackpadGUI/publish/
+TrackpadGUI/publish_v*/
+TrackpadGUI/publish_release/
+TrackpadGUI/publish_trim/
 IconGen/bin/
 IconGen/obj/
+tools/bin/
+tools/obj/
+tools/croptool/
 *.exe
 *.pdb
 *.dll
+*.deps.json
+*.runtimeconfig.json
+
+# ============================================================
+#  截图验证临时产物（tools/ 下的 PNG 均为调试截图）
+# ============================================================
+tools/*.png
+tools/crop*.png
+tools/win*.png
+tools/full*.png
+tools/final*.png
+tools/tmp.png
 
 # ============================================================
 #  本机专属数据（含 Apple 版权驱动 / 机器指纹，不上传）

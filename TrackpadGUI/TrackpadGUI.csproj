@@ -5,13 +5,27 @@
     <TargetFramework>net10.0-windows</TargetFramework>
     <Nullable>enable</Nullable>
     <UseWPF>true</UseWPF>
+    <UseWindowsForms>true</UseWindowsForms>
     <ImplicitUsings>enable</ImplicitUsings>
     <AssemblyName>TrackpadGUI</AssemblyName>
     <RootNamespace>TrackpadGUI</RootNamespace>
-    <Version>1.0.0</Version>
+    <Version>2.9.0</Version>
+    <AssemblyVersion>2.9.0.0</AssemblyVersion>
+    <FileVersion>2.9.0.0</FileVersion>
+    <Product>触控板手势控制台</Product>
+    <Description>让 MacBook 触控板在 Windows 上获得 macOS 风格手势</Description>
+    <Copyright>Copyright (c) 2026 Hugo Boost</Copyright>
     <ApplicationManifest>app.manifest</ApplicationManifest>
     <ApplicationIcon>trackpad.ico</ApplicationIcon>
     <SatelliteResourceLanguages>en</SatelliteResourceLanguages>
+    <!-- WPF 必须靠 manifest 声明 per-monitor DPI，WinForms 分析器的这条建议不适用 -->
+    <NoWarn>$(NoWarn);WFO0003</NoWarn>
   </PropertyGroup>
+
+  <!-- WinForms 只为拿 System.Drawing 做桌面截图；移除它的隐式 using，避免与 WPF 的 Color/Brush/Point/Image 冲突 -->
+  <ItemGroup>
+    <Using Remove="System.Drawing" />
+    <Using Remove="System.Windows.Forms" />
+  </ItemGroup>
 
 </Project>

@@ -12,7 +12,7 @@ namespace TrackpadGUI;
 ///     ThreeFingerSlideEnabled : 0=无 1=切换应用+显示桌面 2=切换桌面+显示桌面 3=音频音量
 ///     FourFingerSlideEnabled  : 同上
 ///     CursorSpeed             : 1-20
-///     ScrollDirection         : 0=向下滚动(自然) 1=反向
+///     ScrollDirection         : 0=向上滚动(Windows传统) 1=向下滚动(macOS自然)
 ///     TapsEnabled             : 0/1
 ///     TwoFingerTapEnabled     : 0/1
 ///     TapAndDrag              : 0/1
@@ -22,6 +22,18 @@ namespace TrackpadGUI;
 ///     RightClickZoneEnabled   : 0/1
 ///     AAPThreshold            : 0=关 1=低 2=中 3=高  (防误触)
 ///     EnableEdgy              : 0/1 (边缘手势)
+///
+/// ⚠️ ScrollDirection 语义已实测确认（2026-12-07）：
+///   值 0 → 双指下滑，内容【往上】走 = Windows 传统（滚动条方向）
+///   值 1 → 双指下滑，滑块【往下】走 = 拖动滑块（用户需求）
+///   注意 Win10 设置页的选项文字是「向下滚动」/「向上滚动」，
+///   指的是【内容】移动方向，不是手指方向 —— 极易误读。
+///
+/// ⚠️ 鼠标滚轮方向是【完全独立的另一套机制】，不在本键下：
+///   HKLM\SYSTEM\CurrentControlSet\Enum\HID\<设备>\Device Parameters
+///     FlipFlopWheel   : 0=滚轮向下滚页面向下(Windows默认) 1=页面向下(macOS自然)
+///     FlipFlopHScroll : 水平方向同理
+///   需要管理员权限，且改后需重启设备或重新插拔鼠标才生效。
 ///
 /// 注意：Win11 才有 ThreeFingerSwipeUp/Down/Left/Right 分方向独立键，
 /// Win10 19045 只能整体选择模式，这是系统限制不是本工具的限制。
@@ -34,6 +46,29 @@ public static class TouchpadConfig
 
     public const string SettingsKeyPath =
         @"SOFTWARE\Microsoft\Windows\CurrentVersion\Settings\HID\PrecisionTouchPad";
+
+    // ---- 双指滚动方向（触控板） ----
+    /// <summary>
+    /// ⚠️ 语义经用户实测 + 官方文档双向确认（2026-12-08 修正）：
+    ///
+    ///   0 = "Down motion scrolls up"（Windows 默认）
+    ///       双指下滑 → 页面上滚 → 右侧滑块【往上】走
+    ///   1 = "Down motion scrolls down"
+    ///       双指下滑 → 页面下滚 → 右侧滑块【往下】走
+    ///
+    /// 用户要的「拖动滑块」= 手指下滑滑块跟着下滑 = 值 1。
+    /// 注意与 macOS「自然滚动」的心智模型不同：
+    ///   macOS 自然滚动 = 内容跟手（手指下滑，内容往下走，滑块往上）
+    ///   本工具把「拖动滑块」作为默认，macOS 自然滚动作为可切换项。
+    /// </summary>
+    public enum ScrollMode
+    {
+        /// <summary>双指下滑 → 滑块往上（Windows 出厂默认，macOS 自然滚动手感）</summary>
+        ScrollUpOnSwipeDown = 0,
+
+        /// <summary>双指下滑 → 滑块往下（用户需求：拖动滑块）</summary>
+        ScrollDownOnSwipeDown = 1
+    }
 
     // ---- 三指/四指滑动模式枚举 ----
     public enum SlideMode
@@ -106,12 +141,19 @@ public static class TouchpadConfig
         set => SetInt("CursorSpeed", Math.Clamp(value, 1, 20));
     }
 
-    /// <summary>0 = 自然滚动（手指往下推，内容往下走，macOS 默认）</summary>
-    public static int ScrollDirection
+    /// <summary>
+    /// 触控板双指滚动方向。
+    /// 已实测确认：0 = Windows 传统（双指下滑 → 内容往上走），1 = macOS 自然（内容跟手）
+    /// </summary>
+    public static ScrollMode TouchpadScroll
     {
-        get => GetInt("ScrollDirection", 0);
-        set => SetInt("ScrollDirection", value != 0 ? 1 : 0);
+        get => (ScrollMode)GetInt("ScrollDirection", 0);
+        set => SetInt("ScrollDirection", (int)value);
     }
+
+    /// <summary>是否已是 macOS 自然滚动</summary>
+    /// <summary>是否已启用 macOS 自然滚动（内容跟手 = 双指下滑滑块往上）</summary>
+    public static bool IsMacNaturalScroll => TouchpadScroll == ScrollMode.ScrollUpOnSwipeDown;
 
     public static bool TapsEnabled
     {
@@ -169,15 +211,20 @@ public static class TouchpadConfig
 
     // ---- 预设 ----
 
-    /// <summary>macOS 风格：四指切桌面、三指任务视图、自然滚动</summary>
-    public static void ApplyMacPreset()
+    /// <summary>
+    /// macOS 风格手势：四指切桌面、三指任务视图。
+    /// ⚠️ 滚动方向保持 Windows 传统（双指下滑 = 页面向下滚），与鼠标滚轮一致。
+    /// macOS 自然滚动保留为 GUI 里的可切换选项，不在预设里强推。
+    /// syncMouseWheel=true 时才同步改鼠标滚轮（需管理员权限）。
+    /// </summary>
+    public static void ApplyMacPreset(bool syncMouseWheel = false)
     {
         // 四指 = 切换桌面（用户核心诉求）
         FourFinger = SlideMode.SwitchDesktopAndDesktop;
         // 三指 = 切换应用 + 显示桌面（macOS Mission Control 近似）
         ThreeFinger = SlideMode.SwitchAppAndDesktop;
 
-        ScrollDirection = 0;          // 自然滚动
+        TouchpadScroll = ScrollMode.ScrollDownOnSwipeDown;   // 1 = 拖动滑块（手指下滑滑块跟着下滑）
         TapsEnabled = true;
         TwoFingerTapEnabled = true;
         TapAndDrag = true;
@@ -188,14 +235,16 @@ public static class TouchpadConfig
         EnableEdgy = true;
         AapThreshold = AapLevel.Medium;
         CursorSpeed = 12;
+
+        if (syncMouseWheel) MouseWheelConfig.SetNatural(true);
     }
 
     /// <summary>Windows 默认</summary>
-    public static void ApplyWindowsPreset()
+    public static void ApplyWindowsPreset(bool syncMouseWheel = false)
     {
         FourFinger = SlideMode.SwitchDesktopAndDesktop;
         ThreeFinger = SlideMode.SwitchAppAndDesktop;
-        ScrollDirection = 1;          // Windows 默认反向
+        TouchpadScroll = ScrollMode.ScrollDownOnSwipeDown;   // 1 = 拖动滑块
         TapsEnabled = true;
         TwoFingerTapEnabled = true;
         TapAndDrag = true;
@@ -206,6 +255,8 @@ public static class TouchpadConfig
         EnableEdgy = true;
         AapThreshold = AapLevel.Medium;
         CursorSpeed = 10;
+
+        if (syncMouseWheel) MouseWheelConfig.SetNatural(false);
     }
 
     /// <summary>禁用所有多指手势（防误触）</summary>
@@ -337,6 +388,62 @@ public static class TouchpadConfig
         return st;
     }
 
+    // ---- 强制引擎重读配置 ----
+
+    /// <summary>
+    /// 重启触控板 HID 设备节点，强制 PTP 手势引擎重新读取注册表配置。
+    ///
+    /// ⚠️ 关键原理：Windows 设置 APP 改 ScrollDirection 等值时，除了写注册表还会
+    /// 内部通知 PTP 引擎刷新；本工具是裸写注册表，**没有任何通知机制**，
+    /// 所以引擎内存里仍是旧值 —— 必须重启设备节点（或重启电脑）才生效。
+    /// 2026-12-07 实测确认：重启 HID 子节点后 ScrollDirection 立即生效。
+    ///
+    /// 实例 ID 自动探测，不写死本机路径。
+    /// </summary>
+    public static (bool Success, string Message) RestartTouchpadDevice()
+    {
+        try
+        {
+            var psi = new ProcessStartInfo
+            {
+                FileName = "powershell.exe",
+                Arguments = "-NoProfile -Command \"" +
+                            "$ids = @(Get-PnpDevice -PresentOnly -ErrorAction SilentlyContinue | " +
+                            "Where-Object { $_.InstanceId -like 'HID\\VID_05AC&PID_*&MI_02&COL01*' } | " +
+                            "Select-Object -ExpandProperty InstanceId); " +
+                            "if ($ids.Count -eq 0) { Write-Output 'NO_DEVICE'; exit 1 }; " +
+                            "foreach ($i in $ids) { " +
+                            "Disable-PnpDevice -InstanceId $i -Confirm:$false -ErrorAction SilentlyContinue; " +
+                            "Start-Sleep -Milliseconds 900; " +
+                            "Enable-PnpDevice -InstanceId $i -Confirm:$false -ErrorAction SilentlyContinue }; " +
+                            "Start-Sleep -Milliseconds 1500; " +
+                            "Write-Output ('OK:' + $ids.Count)\"",
+                RedirectStandardOutput = true,
+                RedirectStandardError = true,
+                UseShellExecute = false,
+                CreateNoWindow = true
+            };
+            using var p = Process.Start(psi);
+            if (p == null) return (false, "无法启动 PowerShell。");
+
+            var outp = p.StandardOutput.ReadToEnd().Trim();
+            p.WaitForExit(15000);
+
+            if (outp.StartsWith("OK:"))
+                return (true, $"已重启触控板设备（{outp[3..]} 个节点），新配置应已生效。\n\n" +
+                              "如果仍然没变化，请重启电脑。");
+
+            if (outp.Contains("NO_DEVICE"))
+                return (false, "未找到触控板 HID 设备节点。请确认驱动已安装。");
+
+            return (false, "设备重启未确认成功，请重启电脑使配置生效。");
+        }
+        catch (Exception ex)
+        {
+            return (false, $"重启失败：{ex.Message}");
+        }
+    }
+
     /// <summary>导出当前配置为文本</summary>
     public static string ExportToText()
     {
@@ -345,7 +452,12 @@ public static class TouchpadConfig
         sb.AppendLine($"三指滑动      : {ThreeFinger}");
         sb.AppendLine($"四指滑动      : {FourFinger}");
         sb.AppendLine($"指针速度      : {CursorSpeed}");
-        sb.AppendLine($"滚动方向      : {(ScrollDirection == 0 ? "自然滚动(macOS)" : "反向(Windows)")}");
+        sb.AppendLine($"触控板滚动    : {(IsMacNaturalScroll ? "自然滚动(macOS, 内容跟手)" : "拖动滑块(手指下滑滑块跟着下滑)")}");
+        try
+        {
+            sb.AppendLine($"鼠标滚轮      : {MouseWheelConfig.Describe()}");
+        }
+        catch { /* 无管理员权限或枚举失败时跳过 */ }
         sb.AppendLine($"轻点          : {TapsEnabled}");
         sb.AppendLine($"双指轻点右键  : {TwoFingerTapEnabled}");
         sb.AppendLine($"轻点并拖动    : {TapAndDrag}");
