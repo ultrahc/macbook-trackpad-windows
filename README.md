@@ -2,16 +2,36 @@
 
 让 MacBook 触控板在 Windows（含 WinToGo）上获得 macOS 风格手势 —— **四指左右滑切换虚拟桌面**。
 
+[![Release](https://img.shields.io/github/v/release/ultrahc/macbook-trackpad-windows?style=flat-square&label=Release)](https://github.com/ultrahc/macbook-trackpad-windows/releases/latest)
+[![License](https://img.shields.io/badge/license-MIT-blue?style=flat-square)](LICENSE)
+[![Platform](https://img.shields.io/badge/platform-Windows%2010%20%2F%2011-0078D6?style=flat-square)]()
+[![.NET](https://img.shields.io/badge/.NET-10-512BD4?style=flat-square)]()
+
+---
+
+## 📦 下载
+
+**[⬇️ 下载最新版 TrackpadGUI.exe（v2.9.0，67 MB）](https://github.com/ultrahc/macbook-trackpad-windows/releases/latest)**
+
+单文件，自带 .NET 运行时，**无需安装任何依赖**，双击即用。
+
+| 版本 | 日期 | 说明 |
+|---|---|---|
+| [v2.9.0](https://github.com/ultrahc/macbook-trackpad-windows/releases/tag/v2.9.0) | 2026-12-08 | 液态玻璃界面 + macOS 风格设置面板 |
+
 ---
 
 ## 一分钟上手
 
-> 首次使用需先准备驱动与程序（仓库不含第三方驱动和编译产物）：
-> 双击 `fetch-driver.bat` 下载驱动 → 编译或下载 `TrackpadGUI.exe` → 再运行 `Install.bat`
+> 首次使用需先准备驱动（第三方版权，不随仓库分发）：
+> 双击 `fetch-driver.bat` 下载驱动 → 再运行 `Install.bat`
 
 ```
-双击 fetch-driver.bat  →  准备 TrackpadGUI.exe  →  双击 Install.bat
-→  重启电脑  →  双击桌面「触控板手势控制台」  →  点「应用 macOS 手势」
+1. 下载 TrackpadGUI.exe（上方链接）→ 放到 TrackpadGUI\publish\ 目录
+2. 双击 fetch-driver.bat            → 下载驱动（需联网）
+3. 双击 Install.bat                 → 装驱动 + 控制台 + 快捷方式
+4. 重启电脑
+5. 双击桌面「触控板手势控制台」     → 点「macOS」预设
 ```
 
 装完你就有：
@@ -37,45 +57,54 @@
 | `Install.bat` | **一键安装**（驱动 + 控制台 + 快捷方式 + 自启）|
 | `Uninstall.bat` | 卸载控制台（保留驱动）|
 | `rollback.bat` | **驱动回滚**到 Boot Camp 官方驱动 |
-| `TrackpadGUI/` | WPF 控制台源码（.NET 10，编译后约 59MB 单文件）|
+| `TrackpadGUI/` | WPF 控制台源码（.NET 10）|
 | `install.ps1` / `rollback.ps1` | 脚本版（PowerShell，供进阶用户）|
 | `probe/` | 6 个诊断探针（技术验证用）|
+| `tools/` | 截图验证工具（开发用）|
 | `THIRD_PARTY_LICENSES.md` | 第三方组件与授权说明 |
+| `RELEASE_NOTES_v2.9.0.md` | v2.9.0 发布说明 |
 
 ### 编译控制台
 
-仓库不含编译产物，需自行编译（需 [.NET 10 SDK](https://dotnet.microsoft.com/download)）：
+不想用 Release 成品，可自行编译（需 [.NET 10 SDK](https://dotnet.microsoft.com/download)）：
 
 ```powershell
 cd TrackpadGUI
 dotnet publish -c Release -r win-x64 --self-contained true `
-  -p:PublishSingleFile=true -p:IncludeNativeLibrariesForSelfExtract=true
+  -p:PublishSingleFile=true -p:IncludeNativeLibrariesForSelfExtract=true `
+  -p:EnableCompressionInSingleFile=true -p:DebugType=none
 ```
 
-产物位于 `TrackpadGUI/publish/TrackpadGUI.exe`。
+产物位于 `TrackpadGUI/publish_release/TrackpadGUI.exe`（约 67MB）。
+
+> ⚠️ **必须带 `-p:EnableCompressionInSingleFile=true`**，否则单文件会膨胀到 148MB。
+> 不能用 `PublishTrimmed` —— WinForms 依赖反射，裁剪会报 `NETSDK1175`。
 
 ### 仓库不包含什么
 
 | 不含 | 原因 |
 |---|---|
 | `driver_pkg/`（第三方驱动） | 版权属上游项目（MIT/GPLv2），由 `fetch-driver.bat` 下载 |
-| `TrackpadGUI/publish/`（59MB exe） | 编译产物，可重新生成；成品见 Release 页面 |
+| `TrackpadGUI/publish*/`（67MB exe） | 编译产物，可重新生成；成品见 [Release](https://github.com/ultrahc/macbook-trackpad-windows/releases/latest) |
 | `backup/`（Apple 官方驱动备份） | Apple 版权文件，且含本机指纹 |
 
 ---
 
 ## 控制台功能
 
-- **三个快捷预设** —— macOS 手势 / Windows 默认 / 极简防误触
-- **多指手势** —— 三指、四指滑动模式
-- **指针与滚动** —— 指针速度（1–20）、自然滚动开关、防误触强度
-- **轻点与区域** —— 轻点点击、双指右键、轻点拖动、右下角右键区
-- **双指功能** —— 滚动、缩放、边缘手势、鼠标共存
-- **状态检测** —— 顶部徽章实时显示驱动状态（就绪 / 需重启 / 未安装）
-- **配置导出** —— 一键导出当前配置到 txt
+**macOS 风格设置面板** —— 一行一件事，左边一句大白话，右边一个控件。
+
+- **视效切换** —— 标题栏分段器切换 **毛玻璃 | 液态玻璃**（Apple WWDC25 Liquid Glass 三层模型）
+- **快捷预设** —— macOS 手势 / Windows 默认 / 极简防误触
+- **滚动与缩放** —— 自然滚动开关、双指滚动、缩放
+- **多指手势** —— 三指 / 四指各 4 段分段器（无 / 切换应用 / 切换桌面 / 音量）
+- **轻点** —— 轻点点击、双指右键、轻点拖动、右下角右键区
+- **指针** —— 指针速度（1–20）、防误触强度
+- **改动自动生效** —— 写注册表后后台重启触控板 HID 节点（450ms 防抖），底部弹轻提示
+- **窗口高度自适应** —— 内容多少窗口就多高，小屏靠细滚动条兜底
 - **深浅色自适应** —— 跟随系统主题
 
-所有配置写入 `HKCU\Software\Microsoft\Windows\CurrentVersion\PrecisionTouchPad`，**即时生效**。
+所有配置写入 `HKCU\Software\Microsoft\Windows\CurrentVersion\PrecisionTouchPad`。
 
 ---
 
@@ -98,9 +127,13 @@ Win10 可选的四指模式：
 
 ## 故障排查
 
-### 装完控制台显示「⚠ 需要重启」
+### 装完还没手势效果
 
-正常。Windows 的精确式触控板设置项要重启后才生成。重启后徽章会变成「● 精确式触控板已就绪」。
+装完**必须重启电脑** —— Windows 的精确式触控板设置项要重启后才生成。
+重启后打开控制台，点顶部「macOS」预设即可。
+
+> v2.9 已修掉旧版「误报需要重启」的 bug（原来查 HKLM 设置键，
+> 本机该键不存在但触控板完全正常）。现在改判 HKCU `PrecisionTouchPad` 键是否存在。
 
 ### 触控板有死区 / 坐标偏移
 
@@ -109,6 +142,10 @@ Win10 可选的四指模式：
 1. 控制台里把「防误触」调低
 2. 调「指针速度」到 12–14
 3. 仍不行 → 运行 `rollback.bat` 回滚到官方驱动
+
+### 鼠标滚轮方向开关弹回
+
+该设置需要管理员权限。非管理员运行时开关会自动弹回并提示 —— 以管理员身份运行控制台即可。
 
 ### 卸载驱动后触控板失灵
 
